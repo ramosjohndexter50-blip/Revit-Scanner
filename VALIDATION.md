@@ -185,3 +185,30 @@ so no large-model speed estimate is supported by this run.
 Record timings and peak Revit memory on a small reference model before a large production model.
 The native bounding-box prefilter and bounded solid cache reduce work, but cannot provide a
 reliable duration estimate from RVT file size alone.
+
+## Automatic dimensions from a sheet (2026-10-30)
+
+122 portable regressions pass, including sheet-wide planning, configurable detail-band
+filtering, cancellation propagation, selected target rows, stale snapshots and whole-batch
+rollback when a second view fails. All 38 runtime Python files compile in the installed
+pyRevit IronPython 2.7 engine.
+
+15 native checks passed in isolated Revit 2025 QA documents: the seven existing dimension
+checks were rerun after the shared creation-path refactor, six sheet-wide API checks were
+added, and two tests constructed the real WPF table through the actual Add Dimensions
+entry point with scripted sheet selection and Cancel/Apply decisions.
+
+- One sheet with two plan views at 1:50/1:100: eight dimensions created from actual grid
+  references, with 10 ft chain segments and 20 ft overall spans. Read-only planning created
+  none. Rerunning skipped all eight existing dimensions.
+- Changed geometry invalidated the reviewed sheet batch before creating dimensions.
+- The visible cabinet fixture produced 1015 mm width and 900 / 25 / 600 / 975 mm height
+  segments from automatic face discovery, without picking elements/faces/edges. Existing
+  manual edge dimensions at those same positions were recognized and skipped.
+- The actual WPF table loaded eight columns. Cancel left the document unchanged; Apply
+  created two dimensions. Only the sheet picker was requested. No model viewport activation
+  or element/reference picker was used; the successful flow requested display of the sheet.
+
+All test edits were rolled back and QA documents closed without saving. These checks do
+not establish universal family compatibility, automatic collision-free annotation layout,
+linked geometry support, 2024/2026 behavior, or large production-model performance.

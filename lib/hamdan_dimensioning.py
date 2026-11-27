@@ -248,25 +248,78 @@ def collect_reference_plan(DB, document, view, references, axes, mode, offset_mm
             'selection_mode': 'References', 'picked': picked}
 
 
-def reject_existing(DB, document, view, groups):
-    def key(reference):
-        owner = document.GetElement(reference.ElementId)
-        # Revit can store a grid anchor as UID:0:LINEAR even when Reference(grid) is UID.
-        return 'grid:' + owner.UniqueId if isinstance(owner, DB.Grid) else reference.ConvertToStableRepresentation(document)
-    targets = set(tuple(sorted('grid:' + r['owner'] if isinstance(document.GetElement(r['owner']), DB.Grid)
-                               else r['stable'] for r in group['records'])) for group in groups)
+def anchor_key(DB, document, reference):
+    owner = document.GetElement(reference.ElementId)
+    # Revit can store a grid anchor as UID:0:LINEAR even when Reference(grid) is UID.
+    return 'grid:' + owner.UniqueId if isinstance(owner, DB.Grid) else reference.ConvertToStableRepresentation(document)
+
+
+def group_key(DB, document, group):
+    return tuple(sorted('grid:' + r['owner'] if isinstance(document.GetElement(r['owner']), DB.Grid)
+                        else r['stable'] for r in group['records']))
+
+
+def existing_dimension_keys(DB, document, view):
     # View collectors exclude clipped/hidden annotations; owner-view filtering still finds them.
     collector = DB.FilteredElementCollector(document).OfClass(DB.Dimension).WherePasses(DB.ElementOwnerViewFilter(view.Id))
+    result = {}
     try:
         for dimension in collector:
             try:
-                refs = tuple(sorted(key(r) for r in dimension.References))
+                refs = tuple(sorted(anchor_key(DB, document, r) for r in dimension.References))
             except Exception:
                 continue
-            if refs in targets:
-                raise ValueError('An existing dimension already uses these references in this view (ID {}).'.format(id_value(dimension.Id)))
+            result[refs] = id_value(dimension.Id)
     finally:
         collector.Dispose()
+    return result
+
+
+def reject_existing(DB, document, view, groups):
+    existing = existing_dimension_keys(DB, document, view)
+    for group in groups:
+        found = existing.get(group_key(DB, document, group))
+        if found is not None:
+            raise ValueError('An existing dimension already uses these references in this view (ID {}).'.format(found))
+
+
+def resolve_dimension_plan(DB, document, plan):
+    """Resolve a geometry-revalidated plan without writing; shared by single and sheet batches."""
+    view, viewport, style = (document.GetElement(plan[key]) for key in ('view', 'viewport', 'style'))
+    if view is None or viewport is None or style is None or id_value(viewport.ViewId) != id_value(view.Id):
+        raise ValueError('The sheet viewport, view or dimension style changed. Start again.')
+    if not isinstance(style, DB.DimensionType) or style.StyleType != DB.DimensionStyleType.Linear:
+        raise ValueError('Choose a linear dimension style.')
+    reject_existing(DB, document, view, plan['groups'])
+    resolved = []
+    for group in plan['groups']:
+        references = DB.ReferenceArray()
+        for record in group['records']:
+            reference = DB.Reference.ParseFromStableRepresentation(document, record['stable'])
+            owner = document.GetElement(record['owner'])
+            if owner is None or id_value(reference.ElementId) != id_value(owner.Id):
+                raise ValueError('A geometry reference no longer belongs to its reviewed element.')
+            references.Append(reference)
+        resolved.append((group, references))
+    return view, style, resolved
+
+
+def create_dimensions(DB, document, prepared):
+    """Requires an open caller-owned transaction. No geometry or measurement overrides."""
+    view, style, resolved = prepared
+    dimensions = []
+    for group, references in resolved:
+        line = DB.Line.CreateBound(DB.XYZ(*group['start']), DB.XYZ(*group['end']))
+        dimension = document.Create.NewDimension(view, line, references, style)
+        if dimension is None:
+            raise ValueError('Revit could not create the dimension. No dimensions were committed.')
+        dimensions.append(dimension)
+    document.Regenerate()
+    for dimension in dimensions:
+        parts = list(dimension.Segments) if dimension.NumberOfSegments else [dimension]
+        if any(part.Value is None or part.Value <= EPS for part in parts):
+            raise ValueError('Revit returned an invalid dimension measurement. The batch was rolled back.')
+    return len(dimensions)
 
 
 def apply_plan(DB, document, plan):
@@ -292,32 +345,6 @@ def apply_plan(DB, document, plan):
             fresh = collect_plan(DB, document, view, elements, plan['axes'], plan['mode'], plan['offset_mm'], plan['side'])
         if any(fresh[key] != plan[key] for key in ('frame', 'owners', 'groups', 'notes')):
             raise ValueError('Geometry, placement or view settings changed after review. Start again.')
-        reject_existing(DB, document, view, plan['groups'])
-        resolved = []
-        for group in plan['groups']:
-            references = DB.ReferenceArray()
-            for record in group['records']:
-                reference = DB.Reference.ParseFromStableRepresentation(document, record['stable'])
-                owner = document.GetElement(record['owner'])
-                if owner is None or id_value(reference.ElementId) != id_value(owner.Id):
-                    raise ValueError('A geometry reference no longer belongs to its reviewed element.')
-                references.Append(reference)
-            resolved.append((group, references))
-        return view, style, resolved
-
-    def create(prepared):
-        view, style, resolved = prepared
-        dimensions = []
-        for group, references in resolved:
-            line = DB.Line.CreateBound(DB.XYZ(*group['start']), DB.XYZ(*group['end']))
-            dimension = document.Create.NewDimension(view, line, references, style)
-            if dimension is None:
-                raise ValueError('Revit could not create the dimension. No dimensions were committed.')
-            dimensions.append(dimension)
-        document.Regenerate()
-        for dimension in dimensions:
-            parts = list(dimension.Segments) if dimension.NumberOfSegments else [dimension]
-            if any(part.Value is None or part.Value <= EPS for part in parts):
-                raise ValueError('Revit returned an invalid dimension measurement. The batch was rolled back.')
-        return len(dimensions)
-    return atomic_edit(DB, document, 'Hamdan - Add dimensions', prepare, create)
+        return resolve_dimension_plan(DB, document, plan)
+    return atomic_edit(DB, document, 'Hamdan - Add dimensions', prepare,
+                       lambda prepared: create_dimensions(DB, document, prepared))

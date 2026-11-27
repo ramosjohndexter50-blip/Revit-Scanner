@@ -76,7 +76,7 @@ class TableWindow(forms.WPFWindow):
             if not preview.accepted:
                 return
             count = self.apply(plan)
-            forms.alert('{} row(s) updated.'.format(count), title=self.Title, warn_icon=False)
+            forms.alert(getattr(self, 'completion_text', '{} row(s) updated.').format(count), title=self.Title, warn_icon=False)
             self.Close()
         except Exception as error:
             self.status_text.Text = text_type(error)

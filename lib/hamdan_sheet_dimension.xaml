@@ -1,0 +1,184 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Hamdan - Add Dimensions"
+        Width="900" Height="590" MinWidth="780" MinHeight="510" WindowStartupLocation="CenterOwner"
+        Background="#F3F6FA" Foreground="#172B45" FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="13,7"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#175CD3"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#D5DFEB"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="15"/>
+        </Style>
+        <Style x:Key="Field" TargetType="Label">
+            <Setter Property="Padding" Value="0,0,0,4"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Padding" Value="7,4"/>
+            <Setter Property="MinHeight" Value="30"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="7,4"/>
+            <Setter Property="MinHeight" Value="30"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Background="#F3F6FA">
+        <Grid x:Name="setup_page" Margin="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel Margin="0,0,0,14">
+                <TextBlock Text="Choose a sheet" FontSize="26" FontWeight="SemiBold"/>
+            </StackPanel>
+
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Card}">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <StackPanel>
+                            <Label Style="{StaticResource Field}" Content="_Search by sheet number or name" Target="{Binding ElementName=sheet_search}"/>
+                            <TextBox x:Name="sheet_search" TextChanged="search_changed"/>
+                        </StackPanel>
+                        <ListBox Grid.Row="1" x:Name="sheet_list" Margin="0,8,0,0" SelectionChanged="sheet_changed"
+                                 AutomationProperties.Name="Matching sheets" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="6,4">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/><ColumnDefinition Width="46"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Number}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" ToolTip="{Binding Number}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" Margin="0,0,8,0"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding ViewCount}" HorizontalAlignment="Right" ToolTip="Placed views"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Grid.Row="2" x:Name="sheet_matches" Foreground="#475569" Margin="0,8,0,0"/>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" x:Name="settings_panel" Visibility="Collapsed"
+                        Style="{StaticResource Card}" Width="380" Margin="12,0,0,0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,6,0">
+                            <Label Style="{StaticResource Field}" Content="_Preset" Target="{Binding ElementName=profile_box}"/>
+                            <ComboBox x:Name="profile_box" SelectionChanged="profile_changed"/>
+                            <TextBlock x:Name="profile_hint" TextWrapping="Wrap" Foreground="#475569" Margin="0,5,0,14"/>
+                            <Label Style="{StaticResource Field}" Content="Dimension st_yle" Target="{Binding ElementName=style_box}"/>
+                            <ComboBox x:Name="style_box"/>
+                            <Label Style="{StaticResource Field}" Margin="0,12,0,0" Content="First row _offset (paper mm)" Target="{Binding ElementName=offset_box}"/>
+                            <TextBox x:Name="offset_box" Width="105" HorizontalAlignment="Left" TextChanged="input_changed"
+                                     ToolTip="Greater than 0 and up to 50 mm on the printed sheet"/>
+                            <TextBlock Text="At 1:100, a 5 mm paper offset is 500 mm in the model." Foreground="#475569" TextWrapping="Wrap" Margin="0,5,0,10"/>
+                            <StackPanel Margin="0,4,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,8,0">
+                                        <Label Style="{StaticResource Field}" Content="Overall row gap (paper mm)" Target="{Binding ElementName=gap_box}"/>
+                                        <TextBox x:Name="gap_box" Width="105" HorizontalAlignment="Left" TextChanged="input_changed"
+                                                 ToolTip="Greater than 0 and up to 50 mm on the printed sheet"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <Label Style="{StaticResource Field}" Content="Trim band (model mm)" Target="{Binding ElementName=trim_box}"/>
+                                        <TextBox x:Name="trim_box" Width="105" HorizontalAlignment="Left" TextChanged="input_changed"
+                                                 ToolTip="0 to 250 model mm. Use 0 to keep all distinct heights."/>
+                                    </StackPanel>
+                                </Grid>
+                                <CheckBox x:Name="generic_box" Content="Include Generic Models in cabinet dimensions" Margin="0,9,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+            <TextBlock Grid.Row="2" x:Name="input_error" Foreground="#A3231A" TextWrapping="Wrap"
+                       Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite"/>
+            <Grid Grid.Row="3" Margin="0,12,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton x:Name="settings_button" Content="Settings" Padding="13,7" MinHeight="32"
+                                  Checked="settings_toggled" Unchecked="settings_toggled"/>
+                    <Button Content="Pick faces / edges" Click="pick_faces_clicked"/>
+                    <Button Content="Pick elements" Click="pick_elements_clicked"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="Close" IsCancel="True"/>
+                    <Button x:Name="preview_button" Content="_Preview" Style="{StaticResource Primary}"
+                            Click="preview_clicked" IsEnabled="False" IsDefault="True"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <Grid x:Name="review_page" Visibility="Collapsed" Margin="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel Margin="0,0,0,12">
+                <TextBlock Text="Auto Dimension" FontSize="26" FontWeight="SemiBold"/>
+                <TextBlock x:Name="preview_context" TextWrapping="Wrap" Foreground="#475569" Margin="0,4,0,0"/>
+            </StackPanel>
+            <DockPanel Grid.Row="1" Margin="0,0,0,8">
+                <CheckBox DockPanel.Dock="Right" x:Name="show_other" Visibility="Collapsed" Margin="12,0,0,0"
+                          Checked="show_other_toggled" Unchecked="show_other_toggled" VerticalAlignment="Center"/>
+                <TextBlock x:Name="review_summary" Foreground="#475569" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
+
+            <DataGrid Grid.Row="2" x:Name="table" SelectionChanged="target_changed" IsReadOnly="True"
+                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E6ECF4"
+                      Background="White" AlternatingRowBackground="#F7FAFE" RowHeight="32" ColumnHeaderHeight="32"
+                      EnableRowVirtualization="True" AutomationProperties.Name="Dimension targets">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Include" Width="66" MinWidth="66" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          IsEnabled="{Binding Ready}" IsChecked="{Binding Include, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          AutomationProperties.Name="Include target"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Placed view" Binding="{Binding View}" Width="*" MinWidth="170"/>
+                    <DataGridTextColumn Header="Target" Binding="{Binding Target}" Width="*" MinWidth="170"/>
+                    <DataGridTextColumn Header="Dimensions" Binding="{Binding Summary}" Width="110" MinWidth="110"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <Border Grid.Row="3" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="12,8">
+                <StackPanel>
+                    <TextBlock x:Name="detail_heading" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <ScrollViewer Height="72" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,4,0,0">
+                        <TextBlock x:Name="detail_text" TextWrapping="Wrap" Foreground="#475569"/>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+            <TextBlock Grid.Row="4" x:Name="apply_error" Foreground="#A3231A" TextWrapping="Wrap"
+                       VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            <DockPanel Grid.Row="5" Margin="0,12,0,0" LastChildFill="False">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Close" IsCancel="True"/>
+                    <Button x:Name="apply_button" Content="Create dimensions" Style="{StaticResource Primary}" Click="apply_clicked"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button Content="Choose sheet" Margin="0" Click="back_clicked"/>
+                    <Button Content="Settings" Click="review_settings_clicked"/>
+                </StackPanel>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</Window>

@@ -44,9 +44,43 @@ its existing scan and edit options. Moving commands does not change their scope.
 
 ## Add dimensions from a sheet
 
-Open **Hamdan > Sheet > Add Dimensions** and choose a selection mode.
+Open **Hamdan > Sheet > Add Dimensions**. If a sheet is open, the tool goes
+straight to its preview. From a model view, select a sheet and click **Preview**.
 
-**Pick faces/edges on sheet** is intended for cabinet and interior-elevation details.
+The preview scans the placed views and selects the proposed dimensions. Select
+a row to see its directions and segment lengths. Uncheck any targets to omit them,
+then click **Create [count] dimensions**. Expand **Show existing and skipped** to
+inspect the other results. If there are no new dimensions, those results appear
+automatically. All selected views commit together in one transaction/Undo step.
+Revit displays the chosen sheet after successful creation.
+
+- Plan views: chains between visible straight grids in the view's horizontal/vertical
+  directions, plus an outer overall row when a chain has more than two references.
+  Auto by view falls back to overall wall-face spans when no usable grids are found.
+- Section/elevation/detail views: an overall width above each visible Casework/Furniture
+  instance and a height chain on its left. Original planar face references supply the
+  anchors. This is a geometric preset, not an inference of joinery design intent.
+- Existing dimensions using the same reference set are skipped. Equivalent face/edge
+  dimensions on the same owners and positions are also skipped, including dimensions
+  owned by the primary view of a dependent view.
+
+**Settings** opens the optional preset, linear style, paper offset, overall row gap,
+Generic Models and the cabinet base/top trim band.
+Defaults are the current project linear style, 5 mm paper offset/gap, and a 50 mm
+**model** trim band. The band excludes
+internal trim faces near the top/base while keeping the outer extremes and middle shelves;
+set it to 0 to include all distinct heights. Review the segments for your family. The
+verified cabinet fixture creates 1015 mm overall width and 900 / 25 / 600 / 975 mm heights
+automatically, without picking references. Values are never hardcoded into the tool.
+
+Automatic sheet budgets are 30 viewports, 200 candidate elements per view and 400 new
+dimensions. Unsupported 3D/legend/schedule views, missing usable references and inaccessible
+geometry are reported rather than supplied with bounding-box dimension anchors. Large-view
+candidate limits skip that view explicitly. Oblique/curved/linked geometry is outside this
+preset. Review annotation crop, text crowding and face choices visually; automatic placement
+does not resolve every overlap. For exact references, use the manual mode below.
+
+**Pick faces / edges** is available on the sheet chooser for cabinet and interior-elevation details.
 Double-click the viewport on the sheet first, then start the tool. If starting on an
 unactivated sheet, the tool selects the viewport and posts Revit's Activate View command;
 click Add Dimensions again after activation. Manual mode does not open a separate model-view
@@ -66,7 +100,7 @@ elements and family reference planes without resolvable original geometry are ex
 Overall uses the two outermost selected references; Chain keeps all distinct selected
 positions. Up to 128 picked references are accepted. Unsupported picks are reported.
 
-**Automatic from selected elements** retains the original workflow: choose a sheet/view,
+**Pick elements** opens the selected-element workflow: choose a sheet/view,
 open its model view, select up to 200 elements and Finish. This mode includes all qualifying
 parallel faces/grids on the selected elements, which can include extra family detail.
 Bounding boxes or original grid curves only position the dimension line; they never

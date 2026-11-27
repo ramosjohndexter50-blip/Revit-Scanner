@@ -6,10 +6,10 @@ from Autodesk.Revit.UI import RevitCommandId, PostableCommand
 from Autodesk.Revit.UI.Selection import ISelectionFilter, ObjectType
 from Autodesk.Revit.Exceptions import OperationCanceledException
 from System.Collections.Generic import List
-from hamdan_dimensioning import (MAX_ELEMENTS, supported_category, view_frame, paper_offset,
+from hamdan_dimensioning import (MAX_ELEMENTS, supported_category, view_frame,
                                 collect_plan, collect_reference_plan, reject_existing, apply_plan)
 from hamdan_document_checks import collect
-from hamdan_elements import safe_name, text_type
+from hamdan_elements import text_type
 from hamdan_editing import id_value
 from hamdan_ui import PreviewWindow
 
@@ -60,7 +60,7 @@ def current_viewport(document):
         command = RevitCommandId.LookupPostableCommandId(PostableCommand.ActivateView)
         if not HOST_APP.uiapp.CanPostCommand(command):
             raise ValueError('Double-click the viewport on the sheet to activate it, then run Add Dimensions again.')
-        forms.alert('The viewport will activate on this sheet. Click Add Dimensions again and choose Pick faces/edges on sheet. '
+        forms.alert('The viewport will activate on this sheet. Click Add Dimensions again and choose Pick faces / edges. '
                     'You can also double-click a viewport before starting the tool.', title='Hamdan - Activate viewport', warn_icon=False)
         HOST_APP.uiapp.PostCommand(command)
         return None
@@ -110,42 +110,20 @@ def run():
         forms.alert('Open an editable Revit project with a view placed on a sheet.', title='Hamdan - Add Dimensions', warn_icon=False)
         return
     try:
-        selection = forms.CommandSwitchWindow.show(['Pick faces/edges on sheet', 'Automatic from selected elements'],
-                                                   message='For cabinet details, activate the viewport on the sheet and pick the exact references.')
-        if not selection:
+        from hamdan_sheet_dimension_ui import PickSettingsWindow, linear_styles, run as run_sheet
+        method = run_sheet(document)
+        if method is None:
             return
-        manual = selection == 'Pick faces/edges on sheet'
+        manual = method == 'faces'
         viewport = current_viewport(document) if manual else choose_viewport(document)
         if viewport is None:
             return
         view = document.GetElement(viewport.ViewId)
-        collector = DB.FilteredElementCollector(document).OfClass(DB.DimensionType).WhereElementIsElementType()
-        try:
-            styles = [s for s in collector if s.StyleType == DB.DimensionStyleType.Linear]
-        finally:
-            collector.Dispose()
-        if not styles:
-            raise ValueError('Load a linear dimension style into the project first.')
-        style = forms.SelectFromList.show(
-            [NamedOption(s, '{} | ID {}'.format(safe_name(s, lambda e: DB.Element.Name.GetValue(e)), id_value(s.Id))) for s in styles],
-            title='Hamdan - Choose linear dimension style', button_name='Use style')
-        if not style:
+        settings = PickSettingsWindow(document, view, linear_styles(document), manual)
+        settings.ShowDialog()
+        if not settings.result:
             return
-        direction = forms.CommandSwitchWindow.show(['Horizontal', 'Vertical', 'Both'], message='Dimensions follow the view axes; rotated viewports rotate the dimensions too.')
-        if not direction:
-            return
-        axes = ['Horizontal', 'Vertical'] if direction == 'Both' else [direction]
-        mode = forms.CommandSwitchWindow.show(['Overall', 'Chain'], message='Overall uses the two outermost faces/grids. Chain includes all distinct parallel faces/grids.')
-        if not mode:
-            return
-        side = forms.CommandSwitchWindow.show(['Above / Left', 'Above / Right', 'Below / Left', 'Below / Right'],
-                                             message='First side is horizontal placement; second is vertical. Offset uses paper millimetres.')
-        if not side:
-            return
-        offset = forms.ask_for_string(default='5', prompt='Offset in PAPER millimetres (5 mm at 1:100 = 500 mm in the model).', title='Hamdan - Dimension offset')
-        if offset is None:
-            return
-        paper_offset(offset, view.Scale)
+        style, axes, mode, side, offset = settings.result
         if manual:
             picked = list(revit.uidoc.Selection.PickObjects(ObjectType.PointOnElement, ReferenceFilter(),
                 'Pick exact parallel cabinet/building faces or straight edges. Use Tab to cycle references, then Finish. Esc cancels.'))
@@ -167,7 +145,6 @@ def run():
                          'Above / Left': 'AboveLeft', 'Below / Right': 'BelowRight'}[side]
             plan = planner(DB, document, view, elements, axes, mode, offset, placement, tick)
         reject_existing(DB, document, view, plan['groups'])
-        style = style.item if isinstance(style, NamedOption) else style
         plan.update(viewport=viewport.UniqueId, style=style.UniqueId)
         rows = []
         for group in plan['groups']:

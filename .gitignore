@@ -4,3 +4,4 @@ __pycache__/
 work/
 
 # Local reports are saved under Documents/BIM_QA_Reports, not in this repository.
+*.log
